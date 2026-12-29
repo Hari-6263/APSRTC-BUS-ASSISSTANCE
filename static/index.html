@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>APSRTC Bus Assistance — Voice AI &amp; Live Tracking</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Header inspired by the APSRTC Bus Assistance deck -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-accent" aria-hidden="true"></span>
+        <div>
+          <h1 id="brandTitle">APSRTC BUS ASSISTANCE</h1>
+          <p id="brandTagline" class="tagline">Travel Smart • Travel Safe • Travel Easily</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <span id="aiModeBadge" class="badge-ai" title="Active AI engine">
+          <span class="dot-live"></span>
+          <span id="aiModeText">AI Ready</span>
+        </span>
+
+        <button id="voiceToggleBtn" class="icon-btn" type="button" aria-label="Toggle voice alerts" title="Voice alerts ON/OFF">
+          <span id="voiceToggleIcon">🔊</span>
+        </button>
+
+        <div class="lang-switch" role="group" aria-label="Language selector">
+          <label for="langSelect" class="sr-only">Language</label>
+          <select id="langSelect" class="lang-select" title="Select language for UI, AI &amp; Voice">
+            <option value="en">EN • English</option>
+            <option value="te">తె • తెలుగు (Telugu)</option>
+            <option value="hi">हि • हिन्दी (Hindi)</option>
+            <option value="ta">த • தமிழ் (Tamil)</option>
+            <option value="kn">ಕ • ಕನ್ನಡ (Kannada)</option>
+            <option value="ml">മ • മലയാളം (Malayalam)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation tabs -->
+    <nav class="tab-bar" role="tablist">
+      <button id="tabDashboard" class="tab-btn active" role="tab" aria-selected="true" data-tab="dashboard">
+        <span data-i18n="tab_dashboard">Live Dashboard</span>
+      </button>
+      <button id="tabServices" class="tab-btn" role="tab" aria-selected="false" data-tab="services">
+        <span data-i18n="tab_services">Services &amp; Helpline</span>
+      </button>
+      <button id="tabImpact" class="tab-btn" role="tab" aria-selected="false" data-tab="impact">
+        <span data-i18n="tab_impact">Impact, Why &amp; Plan</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== LIVE DASHBOARD TAB ==================== -->
+    <section id="panelDashboard" class="tab-panel active">
+      <!-- Location & City Toolbar -->
+      <section class="toolbar card">
+        <div class="toolbar-group">
+          <label for="citySelect" class="sr-only">Select City</label>
+          <select id="citySelect" class="select-input">
+            <option value="all">All Andhra Pradesh (28 Live Buses)</option>
+            <option value="vijayawada">Vijayawada / విజయవాడ</option>
+            <option value="visakhapatnam">Visakhapatnam / విశాఖపట్నం</option>
+            <option value="guntur">Guntur / గుంటూరు</option>
+            <option value="tirupati">Tirupati / తిరుపతి</option>
+            <option value="nellore">Nellore / నెల్లూరు</option>
+            <option value="kurnool">Kurnool / కర్నూలు</option>
+            <option value="rajahmundry">Rajahmundry &amp; Kakinada</option>
+            <option value="intercity">Intercity Garuda / Amaravati AC</option>
+          </select>
+
+          <button id="gpsBtn" class="btn btn-secondary" type="button">
+            <span>📍</span>
+            <span data-i18n="use_gps">Use My GPS</span>
+          </button>
+        </div>
+
+        <div id="locationStatus" class="status-text" data-i18n="loc_default">
+          Showing live simulated APSRTC routes &amp; buses
+        </div>
+      </section>
+
+      <!-- Tracked Bus Spotlight Banner -->
+      <section id="trackedBanner" class="tracked-banner hidden" aria-live="polite">
+        <div class="tracked-info">
+          <span class="pulse-ring"></span>
+          <div>
+            <strong id="trackedTitle">Tracking Bus</strong>
+            <p id="trackedSubtitle">Monitoring arrival, rush &amp; route changes...</p>
+          </div>
+        </div>
+        <div class="tracked-actions">
+          <button id="trackedMissedBtn" class="btn btn-warning-sm" type="button" data-i18n="missed_btn">I Missed It</button>
+          <button id="trackedClearBtn" class="btn btn-ghost-sm" type="button" data-i18n="stop_track">Stop</button>
+        </div>
+      </section>
+
+      <!-- Main 2-Column Responsive Grid -->
+      <div class="dashboard-grid">
+        <!-- LEFT: Map + Nearest Buses -->
+        <div class="col-main">
+          <!-- Interactive Live Map -->
+          <section class="card map-card">
+            <div class="card-header">
+              <div>
+                <h2 data-i18n="map_title">Live Bus Tracking Map</h2>
+                <p class="card-sub" data-i18n="map_sub">Tap any bus on the map or list to track it live</p>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button id="fitMapBtn" class="chip-btn" type="button" title="Fit all routes on map">⤢ Fit Map</button>
+                <span class="live-pill"><span class="dot-live"></span> <span id="lastUpdateText">LIVE</span></span>
+              </div>
+            </div>
+
+            <div class="map-wrapper">
+              <div id="leafletMap" class="map-view"></div>
+              <div id="svgMapFallback" class="map-view svg-fallback hidden" aria-label="Interactive route map"></div>
+            </div>
+
+            <div class="map-legend">
+              <span><i class="legend-dot rush-low"></i> <span data-i18n="rush_low">Low Rush</span></span>
+              <span><i class="legend-dot rush-moderate"></i> <span data-i18n="rush_mod">Moderate</span></span>
+              <span><i class="legend-dot rush-high"></i> <span data-i18n="rush_high">High Rush</span></span>
+              <span class="legend-note" data-i18n="map_fallback_note">Interactive AP Route Feed</span>
+            </div>
+          </section>
+
+          <!-- Nearest Buses & Rush Status -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 data-i18n="buses_title">Nearest Buses &amp; Live Rush</h2>
+                <p class="card-sub" data-i18n="buses_sub">Real-time ETAs, seat availability &amp; missed-bus recovery</p>
+              </div>
+              <span id="busCountBadge" class="count-pill">0 buses</span>
+            </div>
+
+            <div class="filter-bar">
+              <input id="busSearchInput" type="search" class="search-input" placeholder="Search route, stop, or city (e.g. 144, Vizag, Airport)..." />
+              <div class="rush-filters" role="group" aria-label="Filter by rush level">
+                <button type="button" class="chip-btn active" data-rush="all">All</button>
+                <button type="button" class="chip-btn" data-rush="low">Low</button>
+                <button type="button" class="chip-btn" data-rush="moderate">Moderate</button>
+                <button type="button" class="chip-btn" data-rush="high">High</button>
+              </div>
+            </div>
+
+            <div id="busList" class="bus-list" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <!-- RIGHT: Voice AI Agent + Proactive Alerts -->
+        <div class="col-side">
+          <!-- Voice AI Assistant -->
+          <section class="card voice-card">
+            <div class="card-header">
+              <div>
+                <h2 data-i18n="voice_title">Voice AI Assistant</h2>
+                <p class="card-sub" data-i18n="voice_sub">Just say: "Track my bus" or "నా బస్సు ఎక్కడ ఉంది?"</p>
+              </div>
+              <span id="speechLangPill" class="lang-pill">EN-IN</span>
+            </div>
+
+            <!-- Big accessible Voice Mic Button -->
+            <div class="mic-stage">
+              <button id="micBtn" class="mic-button" type="button" aria-label="Tap to speak">
+                <span class="mic-waves" aria-hidden="true"></span>
+                <span class="mic-icon">🎤</span>
+              </button>
+              <p id="micStatus" class="mic-status" data-i18n="mic_idle">Tap to speak in English or Telugu</p>
+            </div>
+
+            <!-- Quick-Ask Chips -->
+            <div class="quick-chips" id="quickChips"></div>
+
+            <!-- Chat Messages -->
+            <div id="chatLog" class="chat-log" aria-live="polite"></div>
+
+            <!-- Text Fallback Input -->
+            <form id="chatForm" class="chat-form">
+              <input
+                id="chatInput"
+                type="text"
+                class="chat-input"
+                placeholder="Ask: Where is my bus? / నా బస్సు ఎక్కడ ఉంది?"
+                autocomplete="off"
+              />
+              <button id="sendBtn" type="submit" class="btn btn-primary" data-i18n="send_btn">Send</button>
+            </form>
+          </section>
+
+          <!-- Proactive Agentic Alerts & Simulator -->
+          <section class="card alerts-card">
+            <div class="card-header">
+              <div>
+                <h2 data-i18n="alerts_title">Proactive AI Alerts</h2>
+                <p class="card-sub" data-i18n="alerts_sub">Continuous monitoring for delays, arrivals &amp; route changes</p>
+              </div>
+            </div>
+
+            <div class="sim-controls">
+              <span class="sim-label" data-i18n="sim_label">Test live agent events:</span>
+              <div class="sim-buttons">
+                <button class="chip-btn chip-amber" type="button" data-sim="delay" data-i18n="sim_delay">+ Delay</button>
+                <button class="chip-btn chip-blue" type="button" data-sim="route_change" data-i18n="sim_divert">Route Change</button>
+                <button class="chip-btn chip-red" type="button" data-sim="rush_spike" data-i18n="sim_rush">High Rush</button>
+                <button class="chip-btn chip-gray" type="button" data-sim="reset" data-i18n="sim_reset">Reset</button>
+              </div>
+            </div>
+
+            <div id="alertsFeed" class="alerts-feed" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SERVICES, HELPLINE & GTFS TAB ==================== -->
+    <section id="panelServices" class="tab-panel">
+      <section class="hero-banner card">
+        <span class="eyebrow">OFFICIAL APSRTC DIRECTORY &amp; GTFS CONNECTOR</span>
+        <h2>APSRTC Bus Categories, Helplines &amp; Live Data Connector</h2>
+        <p id="infoNoteText">Browse all 9 APSRTC service types, official 24/7 helplines, partner live tracking portals, and plug in real GTFS / GTFS-RT feeds whenever available.</p>
+      </section>
+
+      <section class="card section-block">
+        <h2 class="section-heading">APSRTC Bus Types &amp; Services (9 Categories)</h2>
+        <div id="servicesGrid" class="info-grid-3"></div>
+      </section>
+
+      <section class="info-grid-2">
+        <div class="card section-block">
+          <h2 class="section-heading">24/7 Helplines &amp; Enquiry Desks</h2>
+          <div id="helplinesList" class="link-list"></div>
+        </div>
+
+        <div class="card section-block">
+          <h2 class="section-heading">Official Portals &amp; Live Tracking Apps</h2>
+          <div id="portalsList" class="link-list"></div>
+        </div>
+      </section>
+
+      <section class="card section-block">
+        <div class="card-header">
+          <div>
+            <h2 class="section-heading">GTFS / GTFS-RT Live Feed Connector</h2>
+            <p class="card-sub">Switch seamlessly from our 28-bus simulated fleet to an authorized static GTFS ZIP or JSON VehiclePositions feed.</p>
+          </div>
+          <span id="gtfsModeBadge" class="count-pill">Simulated Fleet</span>
+        </div>
+
+        <form id="gtfsForm" class="gtfs-form">
+          <div class="gtfs-fields">
+            <label class="field-label">
+              <span>GTFS-RT VehiclePositions JSON URL</span>
+              <input id="gtfsRtUrl" type="url" class="search-input" placeholder="https://example.org/apsrtc/vehicle-positions.json" />
+            </label>
+            <label class="field-label">
+              <span>Local Static GTFS ZIP Path (optional)</span>
+              <input id="gtfsStaticPath" type="text" class="search-input" placeholder="C:\data\apsrtc_gtfs.zip" />
+            </label>
+          </div>
+          <div class="gtfs-actions">
+            <button type="submit" class="btn btn-primary">Connect / Sync Feed</button>
+            <button id="gtfsResetBtn" type="button" class="btn btn-secondary">Use Simulated Fleet</button>
+          </div>
+        </form>
+        <p id="gtfsStatusText" class="status-text" style="margin-top:8px;">Mode: Simulated live APSRTC fleet (28 buses, 15 routes, 41 stops).</p>
+
+        <h3 style="margin:16px 0 8px; color:var(--navy); font-size:0.98rem;">Public Open-Data GTFS Repositories</h3>
+        <div id="openDataList" class="link-list"></div>
+      </section>
+    </section>
+
+    <!-- ==================== IMPACT, WHY & PLAN TAB ==================== -->
+    <section id="panelImpact" class="tab-panel">
+      <section class="hero-banner card">
+        <span class="eyebrow">APSRTC • AGENTIC VOICE AI</span>
+        <h2 data-i18n="impact_hero_title">Better Bus Information. Better Journeys Across Andhra Pradesh.</h2>
+        <p data-i18n="impact_hero_desc">
+          An AI-powered, Telugu &amp; English voice-first assistant helping citizens access real-time bus locations, arrival predictions, crowd levels, and missed-bus recovery—making public transport smarter, more transparent, and accessible to everyone.
+        </p>
+      </section>
+
+      <!-- Impact & Beneficiaries -->
+      <section class="card section-block">
+        <h2 class="section-heading" data-i18n="beneficiaries_title">Impact &amp; Beneficiaries</h2>
+        <p class="section-lead" data-i18n="beneficiaries_desc">
+          Saves time, reduces waiting at bus stops, eliminates route confusion, and helps passengers easily pick less-crowded buses—including citizens who find traditional apps hard to operate.
+        </p>
+        <div class="info-grid-3">
+          <div class="info-tile tile-blue">
+            <span class="tile-icon">🎓</span>
+            <h3>Students</h3>
+            <p>On-time travel for schools, colleges, and coaching centers.</p>
+          </div>
+          <div class="info-tile tile-green">
+            <span class="tile-icon">💼</span>
+            <h3>Working Professionals &amp; Commuters</h3>
+            <p>Predictable ETAs and crowd-free choices for a productive day.</p>
+          </div>
+          <div class="info-tile tile-amber">
+            <span class="tile-icon">👩</span>
+            <h3>Women Passengers</h3>
+            <p>Safe, transparent, and confident journeys with live tracking.</p>
+          </div>
+          <div class="info-tile tile-blue">
+            <span class="tile-icon">🧓</span>
+            <h3>Senior Citizens</h3>
+            <p>Independent travel with simple Telugu &amp; English voice assistance.</p>
+          </div>
+          <div class="info-tile tile-green">
+            <span class="tile-icon">🧭</span>
+            <h3>Tourists &amp; New Passengers</h3>
+            <p>Clear guidance on unfamiliar routes, stops, and timings.</p>
+          </div>
+          <div class="info-tile tile-amber">
+            <span class="tile-icon">🌾</span>
+            <h3>Rural &amp; Town Citizens</h3>
+            <p>Better visibility into Palle Velugu and feeder bus connections.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Why It Matters -->
+      <section class="card section-block">
+        <h2 class="section-heading" data-i18n="why_title">Why It Matters</h2>
+        <div class="info-grid-2">
+          <div class="why-item">
+            <span class="why-num">01</span>
+            <div>
+              <h3>Real-Time Tracking &amp; Accurate ETAs</h3>
+              <p>Replaces guesswork at bus stops with live bus positions and arrival countdowns like <em>"Your bus is in 3 minutes."</em></p>
+            </div>
+          </div>
+          <div class="why-item">
+            <span class="why-num">02</span>
+            <div>
+              <h3>Crowd-Level Transparency</h3>
+              <p>Shows Low, Moderate, and High rush levels so citizens can choose comfortable, less-crowded buses.</p>
+            </div>
+          </div>
+          <div class="why-item">
+            <span class="why-num">03</span>
+            <div>
+              <h3>Missed-Bus Recovery &amp; Proactive Alerts</h3>
+              <p>Continuously monitors delays, diversions, and departures—immediately suggesting the next available bus.</p>
+            </div>
+          </div>
+          <div class="why-item">
+            <span class="why-num">04</span>
+            <div>
+              <h3>Stronger Trust in Public Transport</h3>
+              <p>Encourages greater adoption of APSRTC government buses through inclusive, bilingual, voice-first convenience.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How the Agentic AI Works -->
+      <section class="card section-block">
+        <h2 class="section-heading">How the Agentic Voice AI Works</h2>
+        <div class="steps-row">
+          <div class="step-card">
+            <span class="step-badge">1</span>
+            <h3>Speak Naturally</h3>
+            <p>Ask in Telugu or English: <em>"Where is my bus?"</em> or <em>"నా బస్సు ఎక్కడ ఉంది?"</em></p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">2</span>
+            <h3>Understand &amp; Locate</h3>
+            <p>Detects language, intent, user GPS location/stop, and target destination.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">3</span>
+            <h3>Query Live Fleet</h3>
+            <p>Checks real-time bus coordinates, ETAs, crowd status, delays, and route diversions.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">4</span>
+            <h3>Proactive Voice Agent</h3>
+            <p>Monitors tracked buses continuously and announces arrivals, delays, rush &amp; missed-bus options.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Plan, Tools & Next Steps -->
+      <section class="card section-block">
+        <h2 class="section-heading">Plan, Tools &amp; Next Steps</h2>
+        <div class="info-grid-2">
+          <div class="plan-box">
+            <h3>Tools &amp; Technology Stack</h3>
+            <ul class="clean-list">
+              <li><strong>Backend:</strong> Python HTTP &amp; REST API (<code>server.py</code>, <code>simulation.py</code>, <code>ai_agent.py</code>)</li>
+              <li><strong>Frontend:</strong> Responsive HTML, CSS &amp; JavaScript (mobile-first dashboard)</li>
+              <li><strong>AI APIs:</strong> Google Gemini API (optional <code>.env</code> key) + built-in bilingual fallback agent</li>
+              <li><strong>Voice I/O:</strong> Web Speech API (<code>en-IN</code> &amp; <code>te-IN</code>) for recognition &amp; spoken replies</li>
+              <li><strong>GPS &amp; Maps:</strong> Browser Geolocation API + Leaflet / OpenStreetMap (with SVG fallback)</li>
+            </ul>
+          </div>
+          <div class="plan-box">
+            <h3>Implementation Roadmap</h3>
+            <ol class="clean-list numbered">
+              <li>Working prototype with live simulated APSRTC routes &amp; rush levels ✅</li>
+              <li>Telugu &amp; English voice interaction + AI chatbot ✅</li>
+              <li>Nearby buses, interactive route map &amp; arrival-time predictions ✅</li>
+              <li>Proactive alerts for delays, diversions &amp; missed buses ✅</li>
+              <li>Pilot testing with sample passenger data &amp; live APSRTC GTFS/GPS API integration (Next)</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Floating Mobile Mic Shortcut -->
+  <button id="fabMicBtn" class="fab-mic" type="button" aria-label="Voice AI Track my bus">🎤</button>
+
+  <footer class="app-footer">
+    <p>APSRTC Bus Assistance • Happy Citizens, A More Connected Andhra Pradesh • Prototype with simulated live GPS data</p>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/app.js"></script>
+</body>
+</html>
