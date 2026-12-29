@@ -1,0 +1,2 @@
+# APSRTC Bus Assistance uses Python standard library only.
+# No third-party pip packages are required for local runs or Vercel deployment.
